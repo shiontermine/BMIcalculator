@@ -1,0 +1,324 @@
+package bmi;
+
+import javax.swing.*;
+import java.awt.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+
+public class BMIcalculator extends JFrame {
+
+    private static final long serialVersionUID = 1L;
+
+    private JTextField txtHeight, txtWeight, txtAge, txtDate;
+    private JComboBox<String> cmbGender;
+    private JTextArea txtResult, historyArea;
+    private JButton btnCalculate;
+
+    // Store BMI records (with date)
+    private ArrayList<BMIRecord> bmiHistory = new ArrayList<>();
+
+    private CardLayout cardLayout;
+    private JPanel mainPanel;
+
+    private boolean darkMode = false;
+
+    // BMI Record class
+    class BMIRecord {
+        double bmi;
+        String resultText;
+        String date;
+        BMIRecord(double bmi, String resultText, String date) {
+            this.bmi = bmi;
+            this.resultText = resultText;
+            this.date = date;
+        }
+    }
+
+    public BMIcalculator() {
+        setTitle("BMI Calculator");
+        setSize(600, 700);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
+        cardLayout = new CardLayout();
+        mainPanel = new JPanel(cardLayout);
+
+        mainPanel.add(createCalculatorPanel(), "calculator");
+        mainPanel.add(createHistoryPanel(), "history");
+
+        add(mainPanel);
+    }
+
+    // ================= CALCULATOR PANEL =================
+    private JPanel createCalculatorPanel() {
+        JPanel panel = new JPanel() {
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g;
+                GradientPaint gp = new GradientPaint(
+                        0, 0, darkMode ? Color.DARK_GRAY : new Color(72, 133, 237),
+                        0, getHeight(), darkMode ? Color.BLACK : new Color(155, 89, 182));
+                g2.setPaint(gp);
+                g2.fillRect(0, 0, getWidth(), getHeight());
+            }
+        };
+        panel.setLayout(null);
+
+        // ===== MENU =====
+        JPanel menu = new JPanel();
+        menu.setBounds(0, 0, 600, 50);
+        menu.setBackground(darkMode ? Color.BLACK : new Color(30, 30, 60));
+
+        JButton btnCalc = new JButton("BMI Calculator");
+        JButton btnHistory = new JButton("History");
+        JButton btnExit = new JButton("Exit");
+        JButton btnDark = new JButton("Toggle Dark Mode");
+
+        menu.add(btnCalc);
+        menu.add(btnHistory);
+        menu.add(btnExit);
+        menu.add(btnDark);
+        panel.add(menu);
+
+        btnCalc.addActionListener(e -> cardLayout.show(mainPanel, "calculator"));
+        btnHistory.addActionListener(e -> showHistory());
+        btnExit.addActionListener(e -> System.exit(0));
+        btnDark.addActionListener(e -> toggleDarkMode());
+
+        // ===== TITLE =====
+        JLabel title = new JLabel("BMI Calculator", JLabel.CENTER);
+        title.setFont(new Font("Arial", Font.BOLD, 26));
+        title.setForeground(darkMode ? Color.WHITE : Color.WHITE);
+        title.setBounds(150, 60, 300, 40);
+        panel.add(title);
+
+        // ===== INPUTS =====
+        panel.add(createLabel("Height (cm or m)", 50, 120));
+        txtHeight = createField(250, 120);
+        panel.add(txtHeight);
+
+        panel.add(createLabel("Weight (kg)", 50, 170));
+        txtWeight = createField(250, 170);
+        panel.add(txtWeight);
+
+        panel.add(createLabel("Age", 50, 220));
+        txtAge = createField(250, 220);
+        panel.add(txtAge);
+
+        panel.add(createLabel("Gender", 50, 270));
+        cmbGender = new JComboBox<>(new String[]{"Male", "Female"});
+        cmbGender.setBounds(250, 270, 150, 40);
+        panel.add(cmbGender);
+
+        panel.add(createLabel("Date (YYYY-MM-DD)", 50, 320));
+        txtDate = createField(250, 320);
+        panel.add(txtDate);
+
+        // ===== BUTTON =====
+        btnCalculate = new JButton("CALCULATE BMI");
+        btnCalculate.setBounds(180, 370, 220, 45);
+        btnCalculate.setFont(new Font("Arial", Font.BOLD, 16));
+        btnCalculate.setBackground(new Color(46, 204, 113));
+        btnCalculate.setForeground(Color.WHITE);
+        panel.add(btnCalculate);
+
+        // ===== RESULT =====
+        txtResult = new JTextArea();
+        txtResult.setEditable(false);
+        txtResult.setLineWrap(true);
+        txtResult.setWrapStyleWord(true);
+
+        JScrollPane scroll = new JScrollPane(txtResult);
+        scroll.setBounds(50, 430, 500, 180);
+        panel.add(scroll);
+
+        btnCalculate.addActionListener(e -> calculateBMI());
+
+        return panel;
+    }
+
+    // ================= HISTORY PANEL =================
+    private JPanel createHistoryPanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+
+        JLabel title = new JLabel("BMI HISTORY & GRAPH", JLabel.CENTER);
+        title.setFont(new Font("Arial", Font.BOLD, 22));
+
+        historyArea = new JTextArea();
+        historyArea.setEditable(false);
+
+        JPanel graphPanel = new JPanel() {
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                drawBMIgraph(g);
+            }
+        };
+        graphPanel.setPreferredSize(new Dimension(600, 200));
+
+        JButton back = new JButton("Back");
+        back.addActionListener(e -> cardLayout.show(mainPanel, "calculator"));
+
+        panel.add(title, BorderLayout.NORTH);
+        panel.add(new JScrollPane(historyArea), BorderLayout.CENTER);
+        panel.add(graphPanel, BorderLayout.SOUTH);
+        panel.add(back, BorderLayout.WEST);
+
+        return panel;
+    }
+
+    // ================= BMI LOGIC =================
+    private void calculateBMI() {
+        try {
+            double heightInput = Double.parseDouble(txtHeight.getText());
+            double weight = Double.parseDouble(txtWeight.getText());
+            int age = Integer.parseInt(txtAge.getText());
+            String gender = cmbGender.getSelectedItem().toString();
+
+            double height = (heightInput > 3) ? heightInput / 100 : heightInput;
+
+            if (height <= 0 || weight <= 0 || age <= 0) {
+                JOptionPane.showMessageDialog(this, "All values must be greater than zero.", "Input Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            double bmi = weight / (height * height);
+
+            // Date input
+            String dateInput = txtDate.getText().trim();
+            if (dateInput.isEmpty()) dateInput = LocalDate.now().toString();
+
+            String category = getBMICategory(bmi);
+            String risk = getHealthRisk(bmi);
+            String suggestion = getSuggestion(bmi);
+            double bodyFat = calculateBodyFat(bmi, age, gender);
+
+            String result =
+                    String.format("BMI: %.2f (%s)\n\n", bmi, category) +
+                    String.format("Body Fat: %.2f%%\n\n", bodyFat) +
+                    "Health Risk: " + risk + "\n\n" +
+                    "Suggestion: " + suggestion;
+
+            txtResult.setText(result);
+            txtResult.setForeground(getColorByCategory(category));
+
+            // Store record
+            bmiHistory.add(new BMIRecord(bmi, result, dateInput));
+
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Please enter valid numbers only.", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void showHistory() {
+        historyArea.setText("");
+        for (BMIRecord record : bmiHistory) {
+            historyArea.append(record.date + " - " + record.resultText + "\n--------------------------\n");
+        }
+        cardLayout.show(mainPanel, "history");
+    }
+
+    // ================= BMI HELPERS =================
+    private String getBMICategory(double bmi) {
+        if (bmi < 18.5) return "Underweight";
+        else if (bmi < 24.9) return "Normal weight";
+        else if (bmi < 29.9) return "Overweight";
+        else return "Obese";
+    }
+
+    private String getHealthRisk(double bmi) {
+        if (bmi < 18.5) return "Risk of nutritional deficiencies.";
+        else if (bmi < 24.9) return "Low health risk.";
+        else if (bmi < 29.9) return "Increased risk of heart disease.";
+        else return "High risk of heart disease and diabetes.";
+    }
+
+    private String getSuggestion(double bmi) {
+        if (bmi < 18.5) return "Increase calorie intake.";
+        else if (bmi < 24.9) return "Maintain a healthy lifestyle.";
+        else if (bmi < 29.9) return "Exercise more and reduce sugar.";
+        else return "Consult a doctor and follow a weight loss plan.";
+    }
+
+    private double calculateBodyFat(double bmi, int age, String gender) {
+        if (gender.equals("Male")) return (1.20 * bmi) + (0.23 * age) - 16.2;
+        else return (1.20 * bmi) + (0.23 * age) - 5.4;
+    }
+
+    private Color getColorByCategory(String category) {
+        switch (category) {
+            case "Normal weight": return Color.GREEN;
+            case "Underweight":
+            case "Overweight": return Color.ORANGE;
+            case "Obese": return Color.RED;
+            default: return Color.BLACK;
+        }
+    }
+
+    // ================= UI HELPERS =================
+    private JLabel createLabel(String text, int x, int y) {
+        JLabel label = new JLabel(text);
+        label.setForeground(darkMode ? Color.WHITE : Color.WHITE);
+        label.setFont(new Font("Arial", Font.BOLD, 16));
+        label.setBounds(x, y, 200, 40);
+        return label;
+    }
+
+    private JTextField createField(int x, int y) {
+        JTextField field = new JTextField();
+        field.setBounds(x, y, 150, 40);
+        field.setFont(new Font("Arial", Font.PLAIN, 16));
+        return field;
+    }
+
+    // ================= DARK MODE =================
+    private void toggleDarkMode() {
+        darkMode = !darkMode;
+        mainPanel.repaint();
+        SwingUtilities.updateComponentTreeUI(this);
+    }
+
+    // ================= BMI GRAPH =================
+    private void drawBMIgraph(Graphics g) {
+        if (bmiHistory.isEmpty()) return;
+
+        int width = 500;
+        int height = 200;
+        int padding = 40;
+        int barWidth = 30;
+
+        Graphics2D g2 = (Graphics2D) g;
+        g2.setColor(Color.LIGHT_GRAY);
+        g2.fillRect(0, 0, width, height);
+
+        // Draw BMI ranges
+        drawBMIRange(g2, 0, 18.5, Color.BLUE);
+        drawBMIRange(g2, 18.5, 24.9, Color.GREEN);
+        drawBMIRange(g2, 25, 29.9, Color.ORANGE);
+        drawBMIRange(g2, 30, 40, Color.RED);
+
+        // Draw user's BMIs
+        int x = padding;
+        for (BMIRecord record : bmiHistory) {
+            int barHeight = (int) (record.bmi * 4);
+            g2.setColor(getColorByCategory(getBMICategory(record.bmi)));
+            g2.fillRect(x, height - barHeight, barWidth, barHeight);
+            x += barWidth + 10;
+        }
+
+        g2.setColor(Color.BLACK);
+        g2.drawString("BMI Graph (bars colored by category)", 10, 15);
+    }
+
+    private void drawBMIRange(Graphics2D g2, double from, double to, Color color) {
+        int height = 200;
+        int y1 = height - (int) (to * 4);
+        int y2 = height - (int) (from * 4);
+        g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 50));
+        g2.fillRect(0, y1, 500, y2 - y1);
+    }
+
+    // ================= MAIN =================
+    public static void main(String[] args) {
+        new BMIcalculator().setVisible(true);
+    }
+}
